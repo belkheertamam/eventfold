@@ -67,6 +67,9 @@ function elapsed(ms) {
 
 function timeline(group) {
   const trace = node("div", "trace");
+  trace.tabIndex = 0;
+  trace.setAttribute("role", "region");
+  trace.setAttribute("aria-label", "Attempt history in UTC");
   const total = group.attempts.length;
   const intro = total + (total === 1 ? " attempt" : " attempts") + " · " +
     group.successes + " acknowledged · " + group.afterSuccess + " after the first 2xx";
@@ -112,7 +115,8 @@ function render() {
   events.replaceChildren(...rows.map(eventRow));
   if (!rows.length) events.append(node("p", "empty", "No matching events. Change the filter or search."));
   byId("count").textContent = rows.length ?
-    (start + 1) + "–" + (start + rows.length) + " of " + found.length + " events" : "0 events";
+    (start + 1) + "–" + (start + rows.length) + " of " + found.length +
+    (found.length === 1 ? " event" : " events") : "0 events";
   byId("prev").disabled = !page;
   byId("next").disabled = start + rows.length >= found.length;
   byId("prev").parentElement.hidden = found.length <= pageSize;
@@ -186,6 +190,7 @@ byId("example").onclick = () => {
 function clearErrors() {
   byId("errors").replaceChildren();
   file.value = "";
+  byId("run").disabled = false;
 }
 log.oninput = clearErrors;
 dialog.onclose = () => {
@@ -194,9 +199,12 @@ dialog.onclose = () => {
 };
 file.onchange = async () => {
   const selected = file.files[0];
-  if (!selected) return;
+  if (!selected) return clearErrors();
+  // Keep the previous draft if the replacement fails, but never analyze it by mistake.
+  byId("run").disabled = true;
+  byId("errors").replaceChildren();
   if (selected.size > Eventfold.limits.bytes) {
-    showError(["File exceeds 2 MiB. Choose a smaller file."]);
+    showError(["File exceeds 2 MiB. Draft unchanged. Choose a smaller file or edit the text."]);
     return;
   }
   try {
@@ -205,7 +213,9 @@ file.onchange = async () => {
     log.value = text;
     clearErrors();
   } catch {
-    if (selected === file.files[0]) showError(["Cannot read the file. Choose a UTF-8 text file."]);
+    if (selected === file.files[0]) {
+      showError(["Cannot read the file. Draft unchanged. Choose a UTF-8 file or edit the text."]);
+    }
   }
 };
 inspect(sample);
